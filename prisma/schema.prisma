@@ -1,0 +1,131 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  username     String   @unique
+  passwordHash String
+  firstName    String
+  lastName     String
+  role         String   @default("STUDENT") // ADMIN | TEACHER | STUDENT
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  auditLogs    AuditLog[]
+
+  @@index([username])
+  @@index([role])
+}
+
+model Classroom {
+  id        String   @id @default(cuid())
+  name      String
+  grade     String
+  room      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  students  Student[]
+}
+
+model Student {
+  id          String   @id @default(cuid())
+  studentCode String   @unique
+  firstName   String
+  lastName    String
+  classroomId String
+  number      Int?
+  status      String   @default("ACTIVE") // ACTIVE | INACTIVE | GRADUATED
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  classroom   Classroom     @relation(fields: [classroomId], references: [id], onDelete: Restrict)
+  faceProfiles FaceProfile[]
+  attendances  Attendance[]
+
+  @@index([studentCode])
+  @@index([classroomId])
+  @@index([status])
+}
+
+model FaceProfile {
+  id            String   @id @default(cuid())
+  studentId     String
+  faceEmbedding String
+  modelVersion  String
+  qualityScore  Float?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  student       Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([studentId])
+}
+
+model Attendance {
+  id           String   @id @default(cuid())
+  studentId    String
+  date         DateTime
+  checkInTime  DateTime?
+  status       String   @default("ABSENT") // PRESENT | LATE | ABSENT | EXCUSED
+  confidence   Float?
+  method       String   @default("FACE") // FACE | MANUAL
+  note         String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  student      Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([studentId, date])
+  @@index([studentId, date])
+  @@index([date])
+  @@index([status])
+  @@index([checkInTime])
+}
+
+model AttendanceSetting {
+  id           String   @id @default(cuid())
+  presentStart String   @default("06:00")
+  presentEnd   String   @default("07:50")
+  lateStart    String   @default("07:51")
+  lateEnd      String   @default("08:10")
+  timezone     String   @default("Asia/Bangkok")
+  updatedAt    DateTime @updatedAt
+}
+
+model FaceSetting {
+  id                 String   @id @default(cuid())
+  recognitionThreshold Float  @default(0.6)
+  minFaceSize        Int      @default(50)
+  modelVersion       String   @default("v1.0")
+  updatedAt          DateTime @updatedAt
+}
+
+model SystemSetting {
+  id          String   @id @default(cuid())
+  schoolName  String   @default("โรงเรียนตัวอย่าง")
+  systemName  String   @default("ระบบสแกนใบหน้าเช็กชื่อเข้าแถว")
+  schoolLogo  String   @default("")
+  updatedAt   DateTime @updatedAt
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  action    String
+  entity    String
+  entityId  String
+  details   String?
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([createdAt])
+  @@index([entity, entityId])
+}
